@@ -74,6 +74,11 @@ namespace Poker
 
         private void btnRepartir_Click(object sender, EventArgs e)
         {
+            if (rondaActiva)
+            {
+                return;
+            }
+
             baraja.Reiniciar();
             baraja.Barajar();
 
@@ -87,7 +92,7 @@ namespace Poker
         private void btnCargarEscenario_Click(object sender, EventArgs e)
         {
             EscenarioDemo escenario = cmbEscenarios.SelectedItem as EscenarioDemo;
-            if (escenario == null)
+            if (escenario == null || rondaActiva)
             {
                 return;
             }
@@ -101,7 +106,7 @@ namespace Poker
         {
             if (!mesa.PuedeIniciarMano)
             {
-                mesa.NuevaPartida();
+                ReiniciarPartida();
             }
 
             mesa.CobrarAnte();
@@ -112,9 +117,13 @@ namespace Poker
             faseApuesta = false;
             decisionActualIA = null;
 
+            btnRepartir.Enabled = false;
+            btnRepartir.Text = "Repartir Nueva Mano";
+            btnCargarEscenario.Enabled = false;
             btnCambiar.Enabled = true;
             btnCambiar.Text = "Cambiar Cartas (0)";
             HabilitarControlesApuesta(false);
+            ActualizarMarcador();
 
             MostrarCartasJugador();
             MostrarCartasIA(true);
@@ -258,9 +267,9 @@ namespace Poker
             if (respuesta.Estado == EstadoApuesta.IaSeRetira)
             {
                 victoriasJugador++;
-                TerminarMano();
                 lblDecisionIA.Text = TextoCambioIA() + respuesta.DecisionIA.Explicacion;
                 lblEstado.Text = "La IA se retiro. Ganaste el pozo (+$" + respuesta.PozoGanado + ").";
+                TerminarMano();
                 return;
             }
 
@@ -292,11 +301,11 @@ namespace Poker
                 lblEstado.Text = string.Format("Empate con {0}. Se reparte el pozo.", evalJugador.DescripcionDetallada);
             }
 
-            TerminarMano();
-
             string textoApuesta = decisionIA != null ? decisionIA.Explicacion + " | " : "La IA habia subido. | ";
             lblManoJugador.Text = "Tu jugada final: " + evalJugador.DescripcionDetallada;
             lblDecisionIA.Text = TextoCambioIA() + textoApuesta + "Mano final IA: " + evalIA.DescripcionDetallada;
+
+            TerminarMano();
         }
 
         private string TextoCambioIA()
@@ -313,6 +322,33 @@ namespace Poker
             MostrarCartasIA(false);
             ActualizarTextoFichas();
             ActualizarMarcador();
+
+            btnCambiar.Enabled = false;
+            btnRepartir.Enabled = true;
+            btnCargarEscenario.Enabled = true;
+
+            if (!mesa.PuedeIniciarMano)
+            {
+                MostrarFinDePartida();
+            }
+        }
+
+        private void MostrarFinDePartida()
+        {
+            string resultado = mesa.FichasJugador > mesa.FichasIA
+                ? "GANASTE LA PARTIDA: la computadora se quedo sin fichas."
+                : "PERDISTE LA PARTIDA: te quedaste sin fichas.";
+
+            lblEstado.Text = resultado;
+            btnRepartir.Text = "Nueva Partida";
+        }
+
+        private void ReiniciarPartida()
+        {
+            mesa.NuevaPartida();
+            victoriasJugador = 0;
+            victoriasIA = 0;
+            empates = 0;
         }
 
         private void btnRetirarse_Click(object sender, EventArgs e)
@@ -324,10 +360,10 @@ namespace Poker
 
             mesa.JugadorSeRetira();
             victoriasIA++;
-            TerminarMano();
 
             lblDecisionIA.Text = decisionActualIA != null ? decisionActualIA.Explicacion : "La IA gana por retiro.";
             lblEstado.Text = "Te retiraste. La computadora gana el pozo.";
+            TerminarMano();
         }
 
         private void btnPruebas_Click(object sender, EventArgs e)
