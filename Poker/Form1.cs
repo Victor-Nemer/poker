@@ -19,6 +19,7 @@ namespace Poker
 
         private const int DesplazamientoSeleccion = 15;
         private const int ApuestaSugerida = 50;
+        private const int PasoApuesta = 25;
 
         private Baraja baraja;
         private MotorIA motorIA;
@@ -60,10 +61,6 @@ namespace Poker
         {
             AsignarImagenPictureBox(picPozo, CargarImagenCarta("ficha_pozo.png"));
             AsignarImagenPictureBox(picMazo, CargarImagenCarta("reverso.png"));
-            AsignarImagenPictureBox(picFicha25, CargarImagenCarta("ficha_25.png"));
-            AsignarImagenPictureBox(picFicha50, CargarImagenCarta("ficha_50.png"));
-            AsignarImagenPictureBox(picFicha100, CargarImagenCarta("ficha_100.png"));
-            AsignarImagenPictureBox(picFicha250, CargarImagenCarta("ficha_250.png"));
         }
 
         private void CargarListaEscenarios()
@@ -128,6 +125,18 @@ namespace Poker
             if (keyData == Keys.Escape)
             {
                 Retirarse();
+                return true;
+            }
+
+            if (fase == Fase.Apuesta && (keyData == Keys.Right || keyData == Keys.Up))
+            {
+                MoverDeslizador(1);
+                return true;
+            }
+
+            if (fase == Fase.Apuesta && (keyData == Keys.Left || keyData == Keys.Down))
+            {
+                MoverDeslizador(-1);
                 return true;
             }
 
@@ -286,7 +295,7 @@ namespace Poker
             }
 
             fase = Fase.Apuesta;
-            apuestaActual = Math.Min(ApuestaSugerida, mesa.MaximaSubidaJugador);
+            PrepararDeslizador(ApuestaSugerida);
 
             MostrarCartasJugador();
             MostrarCartasIA(true);
@@ -302,46 +311,26 @@ namespace Poker
 
         // ---------- Apuestas ----------
 
-        private void picFicha25_Click(object sender, EventArgs e)
+        private void trkApuesta_ValueChanged(object sender, EventArgs e)
         {
-            AgregarApuesta(25);
-        }
-
-        private void picFicha50_Click(object sender, EventArgs e)
-        {
-            AgregarApuesta(50);
-        }
-
-        private void picFicha100_Click(object sender, EventArgs e)
-        {
-            AgregarApuesta(100);
-        }
-
-        private void picFicha250_Click(object sender, EventArgs e)
-        {
-            AgregarApuesta(250);
-        }
-
-        private void btnLimpiarApuesta_Click(object sender, EventArgs e)
-        {
-            if (fase != Fase.Apuesta)
-            {
-                return;
-            }
-
-            apuestaActual = 0;
+            // El ultimo paso del deslizador apuesta todo, aunque no sea multiplo de 25
+            apuestaActual = Math.Min(trkApuesta.Value * PasoApuesta, mesa.MaximaSubidaJugador);
             ActualizarControles();
         }
 
-        private void AgregarApuesta(int monto)
+        private void PrepararDeslizador(int apuestaInicial)
         {
-            if (fase != Fase.Apuesta)
-            {
-                return;
-            }
+            int maximo = mesa.MaximaSubidaJugador;
+            trkApuesta.Value = 0;
+            trkApuesta.Maximum = (maximo + PasoApuesta - 1) / PasoApuesta;
+            trkApuesta.Value = Math.Min(apuestaInicial / PasoApuesta, trkApuesta.Maximum);
+            apuestaActual = Math.Min(trkApuesta.Value * PasoApuesta, maximo);
+            lblMaximo.Text = "Maximo:\r\n$" + maximo;
+        }
 
-            apuestaActual = Math.Min(apuestaActual + monto, mesa.MaximaSubidaJugador);
-            ActualizarControles();
+        private void MoverDeslizador(int pasos)
+        {
+            trkApuesta.Value = Math.Max(trkApuesta.Minimum, Math.Min(trkApuesta.Maximum, trkApuesta.Value + pasos));
         }
 
         private void Apostar()
@@ -351,9 +340,10 @@ namespace Poker
 
             if (respuesta.Estado == EstadoApuesta.TurnoJugador)
             {
+                PrepararDeslizador(0);
                 ActualizarTextoFichas();
                 lblDecisionIA.Text = "La IA sube $" + respuesta.SubidaIA + ".";
-                lblEstado.Text = "Iguala, vuelve a subir con las fichas o retirate.";
+                lblEstado.Text = "Iguala, desliza para volver a subir o retirate.";
                 ActualizarControles();
                 return;
             }
