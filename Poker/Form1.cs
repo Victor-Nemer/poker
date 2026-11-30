@@ -22,7 +22,11 @@ namespace Poker
         private const int PasoApuesta = 25;
 
         private Baraja baraja;
+        private readonly MotorIA motorJuego = new MotorIA(new Random());
+        private readonly MotorIA motorDemo = new MotorIA();
         private MotorIA motorIA;
+        private string fraseIA;
+        private string analisisIA;
         private DecisionIA decisionActualIA;
         private List<Carta> manoJugador;
         private List<Carta> manoIA;
@@ -46,7 +50,7 @@ namespace Poker
         {
             InitializeComponent();
             baraja = new Baraja();
-            motorIA = new MotorIA();
+            motorIA = motorJuego;
             manoJugador = new List<Carta>();
             manoIA = new List<Carta>();
 
@@ -56,6 +60,7 @@ namespace Poker
 
             CargarImagenesInterfaz();
             CargarListaEscenarios();
+            fraseIA = lblDecisionIA.Text;
             ActualizarControles();
             ActiveControl = btnAccion;
         }
@@ -224,6 +229,7 @@ namespace Poker
             manoJugador = baraja.RepartirMano(5);
             manoIA = baraja.RepartirMano(5);
 
+            motorIA = motorJuego;
             IniciarRonda("Elige las cartas que quieras cambiar.", "La IA espera tu turno...");
         }
 
@@ -236,6 +242,7 @@ namespace Poker
             }
 
             PruebasPoker.PrepararEscenarioEnBaraja(escenario, baraja, out manoJugador, out manoIA);
+            motorIA = motorDemo;
             IniciarRonda("Escenario cargado: " + escenario.Nombre, "IA lista para evaluar su mano.");
             btnAccion.Focus();
         }
@@ -258,7 +265,7 @@ namespace Poker
             ResultadoEvaluacion evalInicial = EvaluadorManos.Evaluar(manoJugador);
             lblManoJugador.Text = "Tu jugada actual: " + evalInicial.DescripcionDetallada;
             lblEstado.Text = mensajeEstado;
-            lblDecisionIA.Text = mensajeIA;
+            MostrarMensajeIA(mensajeIA);
             ActualizarTextoFichas();
             ActualizarTextoMazo();
             ActualizarMarcador();
@@ -314,7 +321,7 @@ namespace Poker
             ResultadoEvaluacion evalJugador = EvaluadorManos.Evaluar(manoJugador);
             lblManoJugador.Text = "Tu jugada actual: " + evalJugador.DescripcionDetallada;
 
-            lblDecisionIA.Text = "La IA cambio " + decisionActualIA.IndicesACambiar.Count + " carta(s). Esperando tu apuesta...";
+            MostrarMensajeIA("La IA cambio " + decisionActualIA.IndicesACambiar.Count + " carta(s). Esperando tu apuesta...");
             lblEstado.Text = "Elige cuanto apostar.";
             ActualizarControles();
         }
@@ -352,8 +359,8 @@ namespace Poker
             {
                 PrepararDeslizador(0);
                 ActualizarTextoFichas();
-                lblDecisionIA.Text = "La IA sube $" + respuesta.SubidaIA + ".";
-                lblEstado.Text = "Iguala, desliza para volver a subir o retirate.";
+                MostrarMensajeIA("IA: " + respuesta.DecisionIA.Frase);
+                lblEstado.Text = "La IA subio $" + respuesta.SubidaIA + ". Iguala, vuelve a subir o retirate.";
                 ActualizarControles();
                 return;
             }
@@ -361,7 +368,8 @@ namespace Poker
             if (respuesta.Estado == EstadoApuesta.IaSeRetira)
             {
                 victoriasJugador++;
-                lblDecisionIA.Text = TextoCambioIA() + respuesta.DecisionIA.Explicacion;
+                MostrarMensajeIA("IA: " + respuesta.DecisionIA.Frase,
+                    TextoCambioIA() + respuesta.DecisionIA.Explicacion);
                 lblEstado.Text = "La IA se retiro. Ganaste el pozo (+$" + respuesta.PozoGanado + ").";
                 TerminarMano();
                 return;
@@ -397,7 +405,8 @@ namespace Poker
 
             string textoApuesta = decisionIA != null ? decisionIA.Explicacion + " | " : "La IA habia subido. | ";
             lblManoJugador.Text = "Tu jugada final: " + evalJugador.DescripcionDetallada;
-            lblDecisionIA.Text = TextoCambioIA() + textoApuesta + "Mano final IA: " + evalIA.DescripcionDetallada;
+            MostrarMensajeIA("IA: " + (decisionIA != null ? decisionIA.Frase : "Veamos las cartas."),
+                TextoCambioIA() + textoApuesta + "Mano final IA: " + evalIA.DescripcionDetallada);
 
             TerminarMano();
         }
@@ -422,7 +431,8 @@ namespace Poker
             mesa.JugadorSeRetira();
             victoriasIA++;
 
-            lblDecisionIA.Text = decisionActualIA != null ? decisionActualIA.Explicacion : "La IA gana por retiro.";
+            MostrarMensajeIA("IA: Gracias por el pozo.",
+                decisionActualIA != null ? decisionActualIA.Explicacion : null);
             lblEstado.Text = "Te retiraste. La computadora gana el pozo.";
             TerminarMano();
         }
@@ -470,7 +480,21 @@ namespace Poker
             cmbEscenarios.Visible = modoPruebas;
             btnCargarEscenario.Visible = modoPruebas;
             btnPruebas.Visible = modoPruebas;
+            ActualizarMensajeIA();
             btnAccion.Focus();
+        }
+
+        // El analisis tecnico solo existe al terminar la mano y solo se ve en modo pruebas
+        private void MostrarMensajeIA(string frase, string analisis = null)
+        {
+            fraseIA = frase;
+            analisisIA = analisis;
+            ActualizarMensajeIA();
+        }
+
+        private void ActualizarMensajeIA()
+        {
+            lblDecisionIA.Text = modoPruebas && analisisIA != null ? analisisIA : fraseIA;
         }
 
         // ---------- Presentacion ----------

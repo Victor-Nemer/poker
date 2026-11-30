@@ -383,7 +383,7 @@ namespace Poker
             this.lblDecisionIA.Name = "lblDecisionIA";
             this.lblDecisionIA.Size = new System.Drawing.Size(715, 26);
             this.lblDecisionIA.TabIndex = 11;
-            this.lblDecisionIA.Text = "Decision IA: Esperando inicio de ronda...";
+            this.lblDecisionIA.Text = "La IA esta lista para jugar.";
             this.lblDecisionIA.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // lblEstado
