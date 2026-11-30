@@ -105,7 +105,7 @@ namespace Poker
             this.pnlMarcador.Controls.Add(this.lblTituloMarcador);
             this.pnlMarcador.Location = new System.Drawing.Point(18, 372);
             this.pnlMarcador.Name = "pnlMarcador";
-            this.pnlMarcador.Size = new System.Drawing.Size(208, 120);
+            this.pnlMarcador.Size = new System.Drawing.Size(208, 164);
             this.pnlMarcador.TabIndex = 4;
             // 
             // lblMarcador
@@ -114,9 +114,9 @@ namespace Poker
             this.lblMarcador.ForeColor = System.Drawing.Color.White;
             this.lblMarcador.Location = new System.Drawing.Point(12, 36);
             this.lblMarcador.Name = "lblMarcador";
-            this.lblMarcador.Size = new System.Drawing.Size(182, 72);
+            this.lblMarcador.Size = new System.Drawing.Size(182, 116);
             this.lblMarcador.TabIndex = 1;
-            this.lblMarcador.Text = "Jugador: 0\r\nComputadora: 0\r\nEmpates: 0";
+            this.lblMarcador.Text = "Jugador: 0\r\nComputadora: 0\r\nEmpates: 0\r\n\r\nRacha: 0\r\nMejor racha: 0";
             // 
             // lblTituloMarcador
             // 

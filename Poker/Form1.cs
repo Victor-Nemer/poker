@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Poker
@@ -20,6 +21,10 @@ namespace Poker
         private const int DesplazamientoSeleccion = 15;
         private const int ApuestaSugerida = 50;
         private const int PasoApuesta = 25;
+        private const int PasosVolteo = 4;
+        private const int MilisegundosPorPaso = 15;
+        private const int BordeResalte = 5;
+        private static readonly Color ColorResalte = Color.FromArgb(255, 199, 44);
 
         private Baraja baraja;
         private readonly MotorIA motorJuego = new MotorIA(new Random());
@@ -42,6 +47,11 @@ namespace Poker
         private int victoriasJugador = 0;
         private int victoriasIA = 0;
         private int empates = 0;
+        private int racha = 0;
+        private int mejorRacha = 0;
+
+        // Mientras las cartas se voltean no se aceptan acciones
+        private bool animando = false;
 
         // Controles de demostracion, ocultos hasta presionar F12
         private bool modoPruebas = false;
@@ -92,20 +102,25 @@ namespace Poker
             EjecutarAccionPrincipal();
         }
 
-        private void EjecutarAccionPrincipal()
+        private async void EjecutarAccionPrincipal()
         {
+            if (animando)
+            {
+                return;
+            }
+
             switch (fase)
             {
                 case Fase.Inicio:
                 case Fase.FinMano:
                 case Fase.FinPartida:
-                    RepartirMano();
+                    await RepartirMano();
                     break;
                 case Fase.Descarte:
-                    CambiarCartas();
+                    await CambiarCartas();
                     break;
                 case Fase.Apuesta:
-                    Apostar();
+                    await Apostar();
                     break;
             }
         }
@@ -221,7 +236,7 @@ namespace Poker
 
         // ---------- Flujo de la mano ----------
 
-        private void RepartirMano()
+        private async Task RepartirMano()
         {
             baraja.Reiniciar();
             baraja.Barajar();
@@ -230,24 +245,24 @@ namespace Poker
             manoIA = baraja.RepartirMano(5);
 
             motorIA = motorJuego;
-            IniciarRonda("Elige las cartas que quieras cambiar.", "La IA espera tu turno...");
+            await IniciarRonda("Elige las cartas que quieras cambiar.", "La IA espera tu turno...");
         }
 
-        private void btnCargarEscenario_Click(object sender, EventArgs e)
+        private async void btnCargarEscenario_Click(object sender, EventArgs e)
         {
             EscenarioDemo escenario = cmbEscenarios.SelectedItem as EscenarioDemo;
-            if (escenario == null || fase == Fase.Descarte || fase == Fase.Apuesta)
+            if (animando || escenario == null || fase == Fase.Descarte || fase == Fase.Apuesta)
             {
                 return;
             }
 
             PruebasPoker.PrepararEscenarioEnBaraja(escenario, baraja, out manoJugador, out manoIA);
             motorIA = motorDemo;
-            IniciarRonda("Escenario cargado: " + escenario.Nombre, "IA lista para evaluar su mano.");
             btnAccion.Focus();
+            await IniciarRonda("Escenario cargado: " + escenario.Nombre, "IA lista para evaluar su mano.");
         }
 
-        private void IniciarRonda(string mensajeEstado, string mensajeIA)
+        private async Task IniciarRonda(string mensajeEstado, string mensajeIA)
         {
             if (!mesa.PuedeIniciarMano)
             {
@@ -259,17 +274,36 @@ namespace Poker
             decisionActualIA = null;
             fase = Fase.Descarte;
 
-            MostrarCartasJugador();
-            MostrarCartasIA(true);
+            QuitarResaltado();
+            OcultarCartasIA();
+            for (int i = 0; i < 5; i++)
+            {
+                cuadrosJugador[i].Top = PosicionCarta(i, false);
+                etiquetasSeleccion[i].Visible = false;
+                AsignarImagenPictureBox(cuadrosJugador[i], CargarImagenCarta("reverso.png"));
+            }
 
-            ResultadoEvaluacion evalInicial = EvaluadorManos.Evaluar(manoJugador);
-            lblManoJugador.Text = "Tu jugada actual: " + evalInicial.DescripcionDetallada;
+            lblManoJugador.Text = "";
             lblEstado.Text = mensajeEstado;
             MostrarMensajeIA(mensajeIA);
             ActualizarTextoFichas();
             ActualizarTextoMazo();
             ActualizarMarcador();
             ActualizarControles();
+
+            animando = true;
+            for (int i = 0; i < 5; i++)
+            {
+                await VoltearCarta(cuadrosJugador[i], manoJugador[i].ObtenerNombreArchivo());
+            }
+            if (IsDisposed)
+            {
+                return;
+            }
+            animando = false;
+
+            ResultadoEvaluacion evalInicial = EvaluadorManos.Evaluar(manoJugador);
+            lblManoJugador.Text = "Tu jugada actual: " + evalInicial.DescripcionDetallada;
         }
 
         private void CuadroJugador_Click(object sender, EventArgs e)
@@ -279,7 +313,7 @@ namespace Poker
 
         private void AlternarCarta(int indice)
         {
-            if (fase != Fase.Descarte || indice < 0 || indice >= manoJugador.Count)
+            if (animando || fase != Fase.Descarte || indice < 0 || indice >= manoJugador.Count)
             {
                 return;
             }
@@ -292,17 +326,25 @@ namespace Poker
             ActualizarControles();
         }
 
-        private void CambiarCartas()
+        private async Task CambiarCartas()
         {
+            animando = true;
             for (int i = 0; i < manoJugador.Count; i++)
             {
                 if (manoJugador[i].Seleccionada)
                 {
                     manoJugador[i] = baraja.RepartirCarta();
+                    await VoltearCarta(cuadrosJugador[i], manoJugador[i].ObtenerNombreArchivo());
+                    if (IsDisposed)
+                    {
+                        return;
+                    }
                 }
                 manoJugador[i].Seleccionada = false;
                 etiquetasSeleccion[i].Visible = false;
+                cuadrosJugador[i].Top = PosicionCarta(i, false);
             }
+            animando = false;
 
             decisionActualIA = motorIA.DecidirCambios(manoIA);
             for (int i = 0; i < decisionActualIA.IndicesACambiar.Count; i++)
@@ -314,8 +356,6 @@ namespace Poker
             fase = Fase.Apuesta;
             PrepararDeslizador(ApuestaSugerida);
 
-            MostrarCartasJugador();
-            MostrarCartasIA(true);
             ActualizarTextoMazo();
 
             ResultadoEvaluacion evalJugador = EvaluadorManos.Evaluar(manoJugador);
@@ -350,7 +390,7 @@ namespace Poker
             trkApuesta.Value = Math.Max(trkApuesta.Minimum, Math.Min(trkApuesta.Maximum, trkApuesta.Value + pasos));
         }
 
-        private void Apostar()
+        private async Task Apostar()
         {
             RespuestaApuesta respuesta = mesa.JugadorApuesta(apuestaActual, manoIA, motorIA);
             apuestaActual = 0;
@@ -367,40 +407,37 @@ namespace Poker
 
             if (respuesta.Estado == EstadoApuesta.IaSeRetira)
             {
-                victoriasJugador++;
                 MostrarMensajeIA("IA: " + respuesta.DecisionIA.Frase,
                     TextoCambioIA() + respuesta.DecisionIA.Explicacion);
-                lblEstado.Text = "La IA se retiro. Ganaste el pozo (+$" + respuesta.PozoGanado + ").";
-                TerminarMano();
+                await TerminarMano("La IA se retiro. Ganaste el pozo (+$" + respuesta.PozoGanado + ").", 1, false);
                 return;
             }
 
-            CompararManos(respuesta.DecisionIA);
+            await CompararManos(respuesta.DecisionIA);
         }
 
-        private void CompararManos(DecisionApuestaIA decisionIA)
+        private async Task CompararManos(DecisionApuestaIA decisionIA)
         {
             ResultadoEvaluacion evalJugador = EvaluadorManos.Evaluar(manoJugador);
             ResultadoEvaluacion evalIA = EvaluadorManos.Evaluar(manoIA);
             int comparacion = evalJugador.CompararCon(evalIA);
             int pozoGanado = mesa.RepartirPozo(comparacion);
 
+            string resultado;
+
             if (comparacion > 0)
             {
-                victoriasJugador++;
-                lblEstado.Text = string.Format("Ganaste +${0} con {1} contra {2}.",
+                resultado = string.Format("Ganaste +${0} con {1} contra {2}.",
                     pozoGanado, evalJugador.DescripcionDetallada, evalIA.DescripcionDetallada);
             }
             else if (comparacion < 0)
             {
-                victoriasIA++;
-                lblEstado.Text = string.Format("Gana la Computadora (+${0}) con {1} contra {2}.",
+                resultado = string.Format("Gana la Computadora (+${0}) con {1} contra {2}.",
                     pozoGanado, evalIA.DescripcionDetallada, evalJugador.DescripcionDetallada);
             }
             else
             {
-                empates++;
-                lblEstado.Text = string.Format("Empate con {0}. Se reparte el pozo.", evalJugador.DescripcionDetallada);
+                resultado = string.Format("Empate con {0}. Se reparte el pozo.", evalJugador.DescripcionDetallada);
             }
 
             string textoApuesta = decisionIA != null ? decisionIA.Explicacion + " | " : "La IA habia subido. | ";
@@ -408,7 +445,7 @@ namespace Poker
             MostrarMensajeIA("IA: " + (decisionIA != null ? decisionIA.Frase : "Veamos las cartas."),
                 TextoCambioIA() + textoApuesta + "Mano final IA: " + evalIA.DescripcionDetallada);
 
-            TerminarMano();
+            await TerminarMano(resultado, comparacion, true);
         }
 
         private string TextoCambioIA()
@@ -421,28 +458,57 @@ namespace Poker
             Retirarse();
         }
 
-        private void Retirarse()
+        private async void Retirarse()
         {
-            if (fase != Fase.Apuesta)
+            if (animando || fase != Fase.Apuesta)
             {
                 return;
             }
 
             mesa.JugadorSeRetira();
-            victoriasIA++;
 
             MostrarMensajeIA("IA: Gracias por el pozo.",
                 decisionActualIA != null ? decisionActualIA.Explicacion : null);
-            lblEstado.Text = "Te retiraste. La computadora gana el pozo.";
-            TerminarMano();
+            await TerminarMano("Te retiraste. La computadora gana el pozo.", -1, false);
         }
 
-        private void TerminarMano()
+        // resultado: positivo gana el jugador, negativo la computadora, cero empate
+        private async Task TerminarMano(string mensaje, int resultado, bool resaltarGanador)
         {
             fase = Fase.FinMano;
             apuestaActual = 0;
+            lblEstado.Text = "Cartas sobre la mesa...";
+            ActualizarControles();
+            btnAccion.Focus();
 
-            MostrarCartasIA(false);
+            animando = true;
+            for (int i = 0; i < 5; i++)
+            {
+                await VoltearCarta(cuadrosIA[i], manoIA[i].ObtenerNombreArchivo());
+            }
+            if (IsDisposed)
+            {
+                return;
+            }
+            animando = false;
+
+            RegistrarResultado(resultado);
+            lblEstado.Text = racha >= 2 && resultado > 0
+                ? mensaje + " ¡" + racha + " seguidas!"
+                : mensaje;
+
+            if (resaltarGanador)
+            {
+                if (resultado >= 0)
+                {
+                    Resaltar(cuadrosJugador, manoJugador);
+                }
+                if (resultado <= 0)
+                {
+                    Resaltar(cuadrosIA, manoIA);
+                }
+            }
+
             ActualizarTextoFichas();
             ActualizarMarcador();
 
@@ -455,7 +521,26 @@ namespace Poker
             }
 
             ActualizarControles();
-            btnAccion.Focus();
+        }
+
+        // Un empate no rompe la racha
+        private void RegistrarResultado(int resultado)
+        {
+            if (resultado > 0)
+            {
+                victoriasJugador++;
+                racha++;
+                mejorRacha = Math.Max(mejorRacha, racha);
+            }
+            else if (resultado < 0)
+            {
+                victoriasIA++;
+                racha = 0;
+            }
+            else
+            {
+                empates++;
+            }
         }
 
         private void ReiniciarPartida()
@@ -464,6 +549,8 @@ namespace Poker
             victoriasJugador = 0;
             victoriasIA = 0;
             empates = 0;
+            racha = 0;
+            mejorRacha = 0;
         }
 
         private void btnPruebas_Click(object sender, EventArgs e)
@@ -512,16 +599,6 @@ namespace Poker
             return total;
         }
 
-        private void MostrarCartasJugador()
-        {
-            for (int i = 0; i < 5; i++)
-            {
-                cuadrosJugador[i].Top = PosicionCarta(i, manoJugador[i].Seleccionada);
-                etiquetasSeleccion[i].Visible = manoJugador[i].Seleccionada;
-                AsignarImagenPictureBox(cuadrosJugador[i], CargarImagenCarta(manoJugador[i].ObtenerNombreArchivo()));
-            }
-        }
-
         // Se calcula a partir de la etiqueta para respetar el escalado de pantalla de Windows
         private int PosicionCarta(int indice, bool seleccionada)
         {
@@ -529,12 +606,62 @@ namespace Poker
             return seleccionada ? baseY - DesplazamientoSeleccion : baseY;
         }
 
-        private void MostrarCartasIA(bool bocaAbajo)
+        private void OcultarCartasIA()
         {
             for (int i = 0; i < 5; i++)
             {
-                string archivo = bocaAbajo ? "reverso.png" : manoIA[i].ObtenerNombreArchivo();
-                AsignarImagenPictureBox(cuadrosIA[i], CargarImagenCarta(archivo));
+                AsignarImagenPictureBox(cuadrosIA[i], CargarImagenCarta("reverso.png"));
+            }
+        }
+
+        // Encoge la carta hacia su centro, cambia la imagen y la vuelve a abrir
+        private async Task VoltearCarta(PictureBox cuadro, string archivo)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            int izquierda = cuadro.Left;
+            int ancho = cuadro.Width;
+
+            for (int paso = PasosVolteo - 1; paso >= -PasosVolteo; paso--)
+            {
+                if (paso == -1)
+                {
+                    AsignarImagenPictureBox(cuadro, CargarImagenCarta(archivo));
+                }
+
+                int nuevoAncho = Math.Max(1, ancho * (paso >= 0 ? paso : -paso) / PasosVolteo);
+                cuadro.SetBounds(izquierda + (ancho - nuevoAncho) / 2, cuadro.Top, nuevoAncho, cuadro.Height);
+                await Task.Delay(MilisegundosPorPaso);
+
+                if (IsDisposed)
+                {
+                    return;
+                }
+            }
+
+            cuadro.SetBounds(izquierda, cuadro.Top, ancho, cuadro.Height);
+        }
+
+        private void Resaltar(PictureBox[] cuadros, List<Carta> mano)
+        {
+            foreach (int i in EvaluadorManos.IndicesDeLaJugada(mano))
+            {
+                cuadros[i].Padding = new Padding(BordeResalte);
+                cuadros[i].BackColor = ColorResalte;
+            }
+        }
+
+        private void QuitarResaltado()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                cuadrosJugador[i].Padding = Padding.Empty;
+                cuadrosJugador[i].BackColor = Color.Transparent;
+                cuadrosIA[i].Padding = Padding.Empty;
+                cuadrosIA[i].BackColor = Color.Transparent;
             }
         }
 
@@ -574,8 +701,8 @@ namespace Poker
         private void ActualizarMarcador()
         {
             lblMarcador.Text = string.Format(
-                "Jugador: {0}\r\nComputadora: {1}\r\nEmpates: {2}",
-                victoriasJugador, victoriasIA, empates);
+                "Jugador: {0}\r\nComputadora: {1}\r\nEmpates: {2}\r\n\r\nRacha: {3}\r\nMejor racha: {4}",
+                victoriasJugador, victoriasIA, empates, racha, mejorRacha);
         }
     }
 }
