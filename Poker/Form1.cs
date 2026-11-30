@@ -53,7 +53,7 @@ namespace Poker
         // Mientras las cartas se voltean no se aceptan acciones
         private bool animando = false;
 
-        // Controles de demostracion, ocultos hasta presionar F12
+        // Controles de demostracion, ocultos hasta presionar F2
         private bool modoPruebas = false;
 
         public Form1()
@@ -127,7 +127,7 @@ namespace Poker
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F12)
+            if (keyData == Keys.F2)
             {
                 AlternarModoPruebas();
                 return true;

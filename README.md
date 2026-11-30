@@ -50,7 +50,7 @@ flowchart LR
 | `Espacio` / `Enter` | Botón principal |
 | `←` `→` | Mover la apuesta |
 | `Esc` | Retirarse |
-| `F12` | Mostrar u ocultar el modo de pruebas |
+| `F2` | Mostrar u ocultar el modo de pruebas |
 
 ## 🏆 Jerarquía de manos (de mayor a menor)
 
@@ -98,7 +98,7 @@ El resto de las veces iguala o pasa. Sus subidas van de **$50 a $200** y el tama
 
 ## 🧪 Modo de pruebas
 
-Presiona **F12** para mostrarlo:
+Presiona **F2** para mostrarlo:
 
 - **Cargar Escenario:** 6 manos preparadas (proyectos de color y escalera, doble par y desempates). En ellas la IA apuesta sin azar, para que la demostración siempre se repita igual.
 - **Ejecutar Pruebas (IA):** valida la baraja, la jerarquía, los desempates, las reglas de la IA y simula 200 manos contra descarte aleatorio.
