@@ -39,6 +39,9 @@ namespace Poker
         private int victoriasIA = 0;
         private int empates = 0;
 
+        // Controles de demostracion, ocultos hasta presionar F12
+        private bool modoPruebas = false;
+
         public Form1()
         {
             InitializeComponent();
@@ -104,14 +107,21 @@ namespace Poker
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == Keys.F12)
+            {
+                AlternarModoPruebas();
+                return true;
+            }
+
             // La lista de escenarios usa el teclado para si misma
             if (cmbEscenarios.Focused)
             {
                 return base.ProcessCmdKey(ref msg, keyData);
             }
 
-            // Con el foco en el boton principal, Espacio ya hace clic por si solo
-            if (keyData == Keys.Space && btnAccion.Focused)
+            // Un boton con el foco responde a Espacio y Enter con su propia accion
+            bool confirmar = keyData == Keys.Space || keyData == Keys.Enter;
+            if (confirmar && ActiveControl is Button && (ActiveControl != btnAccion || keyData == Keys.Space))
             {
                 return base.ProcessCmdKey(ref msg, keyData);
             }
@@ -451,6 +461,16 @@ namespace Poker
             string reporte;
             PruebasPoker.EjecutarBateriaPruebas(out reporte);
             MessageBox.Show(reporte, "Pruebas");
+        }
+
+        private void AlternarModoPruebas()
+        {
+            modoPruebas = !modoPruebas;
+            lblModoDemo.Visible = modoPruebas;
+            cmbEscenarios.Visible = modoPruebas;
+            btnCargarEscenario.Visible = modoPruebas;
+            btnPruebas.Visible = modoPruebas;
+            btnAccion.Focus();
         }
 
         // ---------- Presentacion ----------

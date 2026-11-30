@@ -269,6 +269,7 @@ namespace Poker
             this.lblModoDemo.Size = new System.Drawing.Size(102, 17);
             this.lblModoDemo.TabIndex = 1;
             this.lblModoDemo.Text = "Modo Pruebas:";
+            this.lblModoDemo.Visible = false;
             // 
             // cmbEscenarios
             // 
@@ -279,6 +280,7 @@ namespace Poker
             this.cmbEscenarios.Name = "cmbEscenarios";
             this.cmbEscenarios.Size = new System.Drawing.Size(375, 24);
             this.cmbEscenarios.TabIndex = 2;
+            this.cmbEscenarios.Visible = false;
             // 
             // btnCargarEscenario
             // 
@@ -292,6 +294,7 @@ namespace Poker
             this.btnCargarEscenario.TabIndex = 3;
             this.btnCargarEscenario.Text = "Cargar Escenario";
             this.btnCargarEscenario.UseVisualStyleBackColor = false;
+            this.btnCargarEscenario.Visible = false;
             this.btnCargarEscenario.Click += new System.EventHandler(this.btnCargarEscenario_Click);
             // 
             // btnPruebas
@@ -306,6 +309,7 @@ namespace Poker
             this.btnPruebas.TabIndex = 4;
             this.btnPruebas.Text = "Ejecutar Pruebas (IA)";
             this.btnPruebas.UseVisualStyleBackColor = false;
+            this.btnPruebas.Visible = false;
             this.btnPruebas.Click += new System.EventHandler(this.btnPruebas_Click);
             // 
             // lblTituloIA
