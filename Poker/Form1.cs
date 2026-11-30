@@ -10,7 +10,6 @@ namespace Poker
     {
         private const int PosicionYJugador = 484;
         private const int DesplazamientoSeleccion = 15;
-        private const int Ante = 50;
 
         private Baraja baraja;
         private MotorIA motorIA;
@@ -26,9 +25,7 @@ namespace Poker
         private bool cambioRealizado;
         private bool faseApuesta;
 
-        private int fichasJugador = 1000;
-        private int fichasIA = 1000;
-        private int pozo = 0;
+        private readonly Mesa mesa = new Mesa();
         private int apuestaActual = 0;
 
         private int victoriasJugador = 0;
@@ -102,15 +99,12 @@ namespace Poker
 
         private void IniciarRonda(string mensajeEstado, string mensajeIA)
         {
-            if (fichasJugador < Ante || fichasIA < Ante)
+            if (!mesa.PuedeIniciarMano)
             {
-                fichasJugador = 1000;
-                fichasIA = 1000;
+                mesa.NuevaPartida();
             }
 
-            fichasJugador -= Ante;
-            fichasIA -= Ante;
-            pozo = Ante * 2;
+            mesa.CobrarAnte();
             apuestaActual = 0;
 
             rondaActiva = true;
@@ -192,8 +186,7 @@ namespace Poker
             ResultadoEvaluacion evalJugador = EvaluadorManos.Evaluar(manoJugador);
             lblManoJugador.Text = "Tu jugada actual: " + evalJugador.DescripcionDetallada;
 
-            int maxApuesta = Math.Min(fichasJugador, fichasIA);
-            apuestaActual = Math.Min(50, maxApuesta);
+            apuestaActual = Math.Min(50, mesa.MaximaSubidaJugador);
             ActualizarTextoApuesta();
             HabilitarControlesApuesta(true);
 
@@ -239,12 +232,7 @@ namespace Poker
                 return;
             }
 
-            int maximo = Math.Min(fichasJugador, fichasIA);
-            apuestaActual += monto;
-            if (apuestaActual > maximo)
-            {
-                apuestaActual = maximo;
-            }
+            apuestaActual = Math.Min(apuestaActual + monto, mesa.MaximaSubidaJugador);
             ActualizarTextoApuesta();
         }
 
@@ -255,80 +243,74 @@ namespace Poker
                 return;
             }
 
-            int apuestaJugador = apuestaActual;
-            fichasJugador -= apuestaJugador;
-            pozo += apuestaJugador;
+            RespuestaApuesta respuesta = mesa.JugadorApuesta(apuestaActual, manoIA, motorIA);
 
-            int fichasMaximasSubida = Math.Min(fichasJugador, fichasIA - apuestaJugador);
-            DecisionApuestaIA decApuesta = motorIA.DecidirApuesta(manoIA, apuestaJugador, fichasMaximasSubida);
-
-            HabilitarControlesApuesta(false);
-            faseApuesta = false;
-            rondaActiva = false;
-
-            string textoCambioIA = decisionActualIA != null ? decisionActualIA.Explicacion + " | " : "";
-
-            if (decApuesta.Accion == AccionApuesta.Retirarse)
+            if (respuesta.Estado == EstadoApuesta.TurnoJugador)
             {
-                fichasJugador += pozo;
-                pozo = 0;
-                victoriasJugador++;
-
-                MostrarCartasIA(false);
+                apuestaActual = 0;
+                ActualizarTextoApuesta();
                 ActualizarTextoFichas();
-                ActualizarMarcador();
-
-                lblDecisionIA.Text = textoCambioIA + decApuesta.Explicacion;
-                lblEstado.Text = "La IA se retiro. Ganaste el pozo.";
+                lblDecisionIA.Text = "La IA sube $" + respuesta.SubidaIA + ".";
+                lblEstado.Text = "Iguala, usa las fichas para volver a subir o retirate.";
                 return;
             }
 
-            fichasIA -= apuestaJugador;
-            pozo += apuestaJugador;
-
-            if (decApuesta.Accion == AccionApuesta.Subir && decApuesta.MontoSubida > 0)
+            if (respuesta.Estado == EstadoApuesta.IaSeRetira)
             {
-                int subida = Math.Min(decApuesta.MontoSubida, Math.Min(fichasJugador, fichasIA));
-                fichasJugador -= subida;
-                fichasIA -= subida;
-                pozo += subida * 2;
+                victoriasJugador++;
+                TerminarMano();
+                lblDecisionIA.Text = TextoCambioIA() + respuesta.DecisionIA.Explicacion;
+                lblEstado.Text = "La IA se retiro. Ganaste el pozo (+$" + respuesta.PozoGanado + ").";
+                return;
             }
 
-            MostrarCartasIA(false);
+            CompararManos(respuesta.DecisionIA);
+        }
 
+        private void CompararManos(DecisionApuestaIA decisionIA)
+        {
             ResultadoEvaluacion evalJugador = EvaluadorManos.Evaluar(manoJugador);
             ResultadoEvaluacion evalIA = EvaluadorManos.Evaluar(manoIA);
-
-            lblManoJugador.Text = "Tu jugada final: " + evalJugador.DescripcionDetallada;
-            lblDecisionIA.Text = textoCambioIA + decApuesta.Explicacion + " | Mano final IA: " + evalIA.DescripcionDetallada;
-
             int comparacion = evalJugador.CompararCon(evalIA);
+            int pozoGanado = mesa.RepartirPozo(comparacion);
+
             if (comparacion > 0)
             {
                 victoriasJugador++;
-                fichasJugador += pozo;
                 lblEstado.Text = string.Format("Ganaste +${0} con {1} contra {2}.",
-                    pozo, evalJugador.DescripcionDetallada, evalIA.DescripcionDetallada);
-                pozo = 0;
+                    pozoGanado, evalJugador.DescripcionDetallada, evalIA.DescripcionDetallada);
             }
             else if (comparacion < 0)
             {
                 victoriasIA++;
-                fichasIA += pozo;
                 lblEstado.Text = string.Format("Gana la Computadora (+${0}) con {1} contra {2}.",
-                    pozo, evalIA.DescripcionDetallada, evalJugador.DescripcionDetallada);
-                pozo = 0;
+                    pozoGanado, evalIA.DescripcionDetallada, evalJugador.DescripcionDetallada);
             }
             else
             {
                 empates++;
-                int mitad = pozo / 2;
-                fichasJugador += mitad;
-                fichasIA += (pozo - mitad);
-                pozo = 0;
                 lblEstado.Text = string.Format("Empate con {0}. Se reparte el pozo.", evalJugador.DescripcionDetallada);
             }
 
+            TerminarMano();
+
+            string textoApuesta = decisionIA != null ? decisionIA.Explicacion + " | " : "La IA habia subido. | ";
+            lblManoJugador.Text = "Tu jugada final: " + evalJugador.DescripcionDetallada;
+            lblDecisionIA.Text = TextoCambioIA() + textoApuesta + "Mano final IA: " + evalIA.DescripcionDetallada;
+        }
+
+        private string TextoCambioIA()
+        {
+            return decisionActualIA != null ? decisionActualIA.Explicacion + " | " : "";
+        }
+
+        private void TerminarMano()
+        {
+            HabilitarControlesApuesta(false);
+            faseApuesta = false;
+            rondaActiva = false;
+
+            MostrarCartasIA(false);
             ActualizarTextoFichas();
             ActualizarMarcador();
         }
@@ -340,17 +322,9 @@ namespace Poker
                 return;
             }
 
-            fichasIA += pozo;
-            pozo = 0;
+            mesa.JugadorSeRetira();
             victoriasIA++;
-
-            HabilitarControlesApuesta(false);
-            faseApuesta = false;
-            rondaActiva = false;
-
-            MostrarCartasIA(false);
-            ActualizarTextoFichas();
-            ActualizarMarcador();
+            TerminarMano();
 
             lblDecisionIA.Text = decisionActualIA != null ? decisionActualIA.Explicacion : "La IA gana por retiro.";
             lblEstado.Text = "Te retiraste. La computadora gana el pozo.";
@@ -431,8 +405,16 @@ namespace Poker
 
         private void ActualizarTextoApuesta()
         {
-            lblApuestaActual.Text = "Apuesta:\r\n$" + apuestaActual;
-            btnApostar.Text = (apuestaActual == 0) ? "Pasar" : "Apostar";
+            if (mesa.PorIgualar > 0)
+            {
+                lblApuestaActual.Text = "Igualar: $" + mesa.PorIgualar + "\r\nSubes: $" + apuestaActual;
+                btnApostar.Text = (apuestaActual == 0) ? "Igualar" : "Subir";
+            }
+            else
+            {
+                lblApuestaActual.Text = "Apuesta:\r\n$" + apuestaActual;
+                btnApostar.Text = (apuestaActual == 0) ? "Pasar" : "Apostar";
+            }
         }
 
         private void ActualizarTextoMazo()
@@ -442,9 +424,9 @@ namespace Poker
 
         private void ActualizarTextoFichas()
         {
-            lblPozo.Text = "$" + pozo;
-            lblFichasJugador.Text = "Jugador: $" + fichasJugador;
-            lblFichasIA.Text = "Computadora: $" + fichasIA;
+            lblPozo.Text = "$" + mesa.Pozo;
+            lblFichasJugador.Text = "Jugador: $" + mesa.FichasJugador;
+            lblFichasIA.Text = "Computadora: $" + mesa.FichasIA;
         }
 
         private void ActualizarMarcador()
