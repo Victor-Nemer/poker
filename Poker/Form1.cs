@@ -8,8 +8,17 @@ namespace Poker
 {
     public partial class Form1 : Form
     {
-        private const int PosicionYJugador = 484;
+        private enum Fase
+        {
+            Inicio,
+            Descarte,
+            Apuesta,
+            FinMano,
+            FinPartida
+        }
+
         private const int DesplazamientoSeleccion = 15;
+        private const int ApuestaSugerida = 50;
 
         private Baraja baraja;
         private MotorIA motorIA;
@@ -21,11 +30,8 @@ namespace Poker
         private PictureBox[] cuadrosIA;
         private Label[] etiquetasSeleccion;
 
-        private bool rondaActiva;
-        private bool cambioRealizado;
-        private bool faseApuesta;
-
         private readonly Mesa mesa = new Mesa();
+        private Fase fase = Fase.Inicio;
         private int apuestaActual = 0;
 
         private int victoriasJugador = 0;
@@ -46,6 +52,8 @@ namespace Poker
 
             CargarImagenesInterfaz();
             CargarListaEscenarios();
+            ActualizarControles();
+            ActiveControl = btnAccion;
         }
 
         private void CargarImagenesInterfaz()
@@ -72,34 +80,145 @@ namespace Poker
             }
         }
 
-        private void btnRepartir_Click(object sender, EventArgs e)
+        // ---------- Controles principales ----------
+
+        private void btnAccion_Click(object sender, EventArgs e)
         {
-            if (rondaActiva)
+            EjecutarAccionPrincipal();
+        }
+
+        private void EjecutarAccionPrincipal()
+        {
+            switch (fase)
             {
-                return;
+                case Fase.Inicio:
+                case Fase.FinMano:
+                case Fase.FinPartida:
+                    RepartirMano();
+                    break;
+                case Fase.Descarte:
+                    CambiarCartas();
+                    break;
+                case Fase.Apuesta:
+                    Apostar();
+                    break;
+            }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            // La lista de escenarios usa el teclado para si misma
+            if (cmbEscenarios.Focused)
+            {
+                return base.ProcessCmdKey(ref msg, keyData);
             }
 
+            // Con el foco en el boton principal, Espacio ya hace clic por si solo
+            if (keyData == Keys.Space && btnAccion.Focused)
+            {
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
+
+            if (keyData == Keys.Space || keyData == Keys.Enter)
+            {
+                EjecutarAccionPrincipal();
+                return true;
+            }
+
+            if (keyData == Keys.Escape)
+            {
+                Retirarse();
+                return true;
+            }
+
+            if (keyData >= Keys.D1 && keyData <= Keys.D5)
+            {
+                AlternarCarta(keyData - Keys.D1);
+                return true;
+            }
+
+            if (keyData >= Keys.NumPad1 && keyData <= Keys.NumPad5)
+            {
+                AlternarCarta(keyData - Keys.NumPad1);
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void ActualizarControles()
+        {
+            switch (fase)
+            {
+                case Fase.Inicio:
+                    btnAccion.Text = "Repartir";
+                    break;
+                case Fase.Descarte:
+                    int n = ContarSeleccionadas();
+                    btnAccion.Text = n == 0 ? "No cambiar" : n == 1 ? "Cambiar 1 carta" : "Cambiar " + n + " cartas";
+                    break;
+                case Fase.Apuesta:
+                    btnAccion.Text = TextoBotonApuesta();
+                    break;
+                case Fase.FinMano:
+                    btnAccion.Text = "Siguiente mano";
+                    break;
+                case Fase.FinPartida:
+                    btnAccion.Text = "Nueva partida";
+                    break;
+            }
+
+            btnRetirarse.Visible = fase == Fase.Apuesta;
+            pnlApuestas.Visible = fase == Fase.Apuesta;
+            btnCargarEscenario.Enabled = fase != Fase.Descarte && fase != Fase.Apuesta;
+
+            string titulo = mesa.PorIgualar > 0 ? "Subes:" : "Apuesta:";
+            lblApuestaActual.Text = titulo + "\r\n$" + apuestaActual;
+        }
+
+        private string TextoBotonApuesta()
+        {
+            if (mesa.PorIgualar > 0)
+            {
+                return apuestaActual == 0
+                    ? "Igualar $" + mesa.PorIgualar
+                    : "Igualar y subir $" + apuestaActual;
+            }
+
+            if (apuestaActual == 0)
+            {
+                return "Pasar";
+            }
+
+            return apuestaActual == mesa.MaximaSubidaJugador
+                ? "Apostar todo ($" + apuestaActual + ")"
+                : "Apostar $" + apuestaActual;
+        }
+
+        // ---------- Flujo de la mano ----------
+
+        private void RepartirMano()
+        {
             baraja.Reiniciar();
             baraja.Barajar();
 
             manoJugador = baraja.RepartirMano(5);
             manoIA = baraja.RepartirMano(5);
 
-            IniciarRonda("Selecciona las cartas a cambiar y presiona 'Cambiar Cartas'.",
-                "Esperando tu turno...");
+            IniciarRonda("Elige las cartas que quieras cambiar.", "La IA espera tu turno...");
         }
 
         private void btnCargarEscenario_Click(object sender, EventArgs e)
         {
             EscenarioDemo escenario = cmbEscenarios.SelectedItem as EscenarioDemo;
-            if (escenario == null || rondaActiva)
+            if (escenario == null || fase == Fase.Descarte || fase == Fase.Apuesta)
             {
                 return;
             }
 
             PruebasPoker.PrepararEscenarioEnBaraja(escenario, baraja, out manoJugador, out manoIA);
-            IniciarRonda("Escenario cargado: " + escenario.Nombre,
-                "IA lista para evaluar su mano.");
+            IniciarRonda("Escenario cargado: " + escenario.Nombre, "IA lista para evaluar su mano.");
+            btnAccion.Focus();
         }
 
         private void IniciarRonda(string mensajeEstado, string mensajeIA)
@@ -111,19 +230,8 @@ namespace Poker
 
             mesa.CobrarAnte();
             apuestaActual = 0;
-
-            rondaActiva = true;
-            cambioRealizado = false;
-            faseApuesta = false;
             decisionActualIA = null;
-
-            btnRepartir.Enabled = false;
-            btnRepartir.Text = "Repartir Nueva Mano";
-            btnCargarEscenario.Enabled = false;
-            btnCambiar.Enabled = true;
-            btnCambiar.Text = "Cambiar Cartas (0)";
-            HabilitarControlesApuesta(false);
-            ActualizarMarcador();
+            fase = Fase.Descarte;
 
             MostrarCartasJugador();
             MostrarCartasIA(true);
@@ -132,21 +240,20 @@ namespace Poker
             lblManoJugador.Text = "Tu jugada actual: " + evalInicial.DescripcionDetallada;
             lblEstado.Text = mensajeEstado;
             lblDecisionIA.Text = mensajeIA;
-            ActualizarTextoApuesta();
             ActualizarTextoFichas();
             ActualizarTextoMazo();
+            ActualizarMarcador();
+            ActualizarControles();
         }
 
         private void CuadroJugador_Click(object sender, EventArgs e)
         {
-            if (!rondaActiva || cambioRealizado)
-            {
-                return;
-            }
+            AlternarCarta(Array.IndexOf(cuadrosJugador, sender as PictureBox));
+        }
 
-            PictureBox cuadro = sender as PictureBox;
-            int indice = Array.IndexOf(cuadrosJugador, cuadro);
-            if (indice < 0 || indice >= manoJugador.Count)
+        private void AlternarCarta(int indice)
+        {
+            if (fase != Fase.Descarte || indice < 0 || indice >= manoJugador.Count)
             {
                 return;
             }
@@ -154,18 +261,13 @@ namespace Poker
             Carta carta = manoJugador[indice];
             carta.Seleccionada = !carta.Seleccionada;
 
-            cuadro.Top = carta.Seleccionada ? PosicionYJugador - DesplazamientoSeleccion : PosicionYJugador;
+            cuadrosJugador[indice].Top = PosicionCarta(indice, carta.Seleccionada);
             etiquetasSeleccion[indice].Visible = carta.Seleccionada;
-            btnCambiar.Text = "Cambiar Cartas (" + ContarSeleccionadas() + ")";
+            ActualizarControles();
         }
 
-        private void btnCambiar_Click(object sender, EventArgs e)
+        private void CambiarCartas()
         {
-            if (!rondaActiva || cambioRealizado)
-            {
-                return;
-            }
-
             for (int i = 0; i < manoJugador.Count; i++)
             {
                 if (manoJugador[i].Seleccionada)
@@ -183,10 +285,8 @@ namespace Poker
                 manoIA[idx] = baraja.RepartirCarta();
             }
 
-            cambioRealizado = true;
-            faseApuesta = true;
-            btnCambiar.Enabled = false;
-            btnCambiar.Text = "Cambiar Cartas (0)";
+            fase = Fase.Apuesta;
+            apuestaActual = Math.Min(ApuestaSugerida, mesa.MaximaSubidaJugador);
 
             MostrarCartasJugador();
             MostrarCartasIA(true);
@@ -195,13 +295,12 @@ namespace Poker
             ResultadoEvaluacion evalJugador = EvaluadorManos.Evaluar(manoJugador);
             lblManoJugador.Text = "Tu jugada actual: " + evalJugador.DescripcionDetallada;
 
-            apuestaActual = Math.Min(50, mesa.MaximaSubidaJugador);
-            ActualizarTextoApuesta();
-            HabilitarControlesApuesta(true);
-
             lblDecisionIA.Text = "La IA cambio " + decisionActualIA.IndicesACambiar.Count + " carta(s). Esperando tu apuesta...";
-            lblEstado.Text = "Usa las fichas para apostar o presiona 'Retirarse'.";
+            lblEstado.Text = "Elige cuanto apostar.";
+            ActualizarControles();
         }
+
+        // ---------- Apuestas ----------
 
         private void picFicha25_Click(object sender, EventArgs e)
         {
@@ -225,42 +324,37 @@ namespace Poker
 
         private void btnLimpiarApuesta_Click(object sender, EventArgs e)
         {
-            if (!rondaActiva || !faseApuesta)
+            if (fase != Fase.Apuesta)
             {
                 return;
             }
 
             apuestaActual = 0;
-            ActualizarTextoApuesta();
+            ActualizarControles();
         }
 
         private void AgregarApuesta(int monto)
         {
-            if (!rondaActiva || !faseApuesta)
+            if (fase != Fase.Apuesta)
             {
                 return;
             }
 
             apuestaActual = Math.Min(apuestaActual + monto, mesa.MaximaSubidaJugador);
-            ActualizarTextoApuesta();
+            ActualizarControles();
         }
 
-        private void btnApostar_Click(object sender, EventArgs e)
+        private void Apostar()
         {
-            if (!rondaActiva || !faseApuesta)
-            {
-                return;
-            }
-
             RespuestaApuesta respuesta = mesa.JugadorApuesta(apuestaActual, manoIA, motorIA);
+            apuestaActual = 0;
 
             if (respuesta.Estado == EstadoApuesta.TurnoJugador)
             {
-                apuestaActual = 0;
-                ActualizarTextoApuesta();
                 ActualizarTextoFichas();
                 lblDecisionIA.Text = "La IA sube $" + respuesta.SubidaIA + ".";
-                lblEstado.Text = "Iguala, usa las fichas para volver a subir o retirate.";
+                lblEstado.Text = "Iguala, vuelve a subir con las fichas o retirate.";
+                ActualizarControles();
                 return;
             }
 
@@ -313,47 +407,14 @@ namespace Poker
             return decisionActualIA != null ? decisionActualIA.Explicacion + " | " : "";
         }
 
-        private void TerminarMano()
-        {
-            HabilitarControlesApuesta(false);
-            faseApuesta = false;
-            rondaActiva = false;
-
-            MostrarCartasIA(false);
-            ActualizarTextoFichas();
-            ActualizarMarcador();
-
-            btnCambiar.Enabled = false;
-            btnRepartir.Enabled = true;
-            btnCargarEscenario.Enabled = true;
-
-            if (!mesa.PuedeIniciarMano)
-            {
-                MostrarFinDePartida();
-            }
-        }
-
-        private void MostrarFinDePartida()
-        {
-            string resultado = mesa.FichasJugador > mesa.FichasIA
-                ? "GANASTE LA PARTIDA: la computadora se quedo sin fichas."
-                : "PERDISTE LA PARTIDA: te quedaste sin fichas.";
-
-            lblEstado.Text = resultado;
-            btnRepartir.Text = "Nueva Partida";
-        }
-
-        private void ReiniciarPartida()
-        {
-            mesa.NuevaPartida();
-            victoriasJugador = 0;
-            victoriasIA = 0;
-            empates = 0;
-        }
-
         private void btnRetirarse_Click(object sender, EventArgs e)
         {
-            if (!rondaActiva || !faseApuesta)
+            Retirarse();
+        }
+
+        private void Retirarse()
+        {
+            if (fase != Fase.Apuesta)
             {
                 return;
             }
@@ -366,12 +427,43 @@ namespace Poker
             TerminarMano();
         }
 
+        private void TerminarMano()
+        {
+            fase = Fase.FinMano;
+            apuestaActual = 0;
+
+            MostrarCartasIA(false);
+            ActualizarTextoFichas();
+            ActualizarMarcador();
+
+            if (!mesa.PuedeIniciarMano)
+            {
+                fase = Fase.FinPartida;
+                lblEstado.Text = mesa.FichasJugador > mesa.FichasIA
+                    ? "GANASTE LA PARTIDA: la computadora se quedo sin fichas."
+                    : "PERDISTE LA PARTIDA: te quedaste sin fichas.";
+            }
+
+            ActualizarControles();
+            btnAccion.Focus();
+        }
+
+        private void ReiniciarPartida()
+        {
+            mesa.NuevaPartida();
+            victoriasJugador = 0;
+            victoriasIA = 0;
+            empates = 0;
+        }
+
         private void btnPruebas_Click(object sender, EventArgs e)
         {
             string reporte;
             PruebasPoker.EjecutarBateriaPruebas(out reporte);
             MessageBox.Show(reporte, "Pruebas");
         }
+
+        // ---------- Presentacion ----------
 
         private int ContarSeleccionadas()
         {
@@ -386,27 +478,21 @@ namespace Poker
             return total;
         }
 
-        private void HabilitarControlesApuesta(bool habilitar)
-        {
-            picFicha25.Enabled = habilitar;
-            picFicha50.Enabled = habilitar;
-            picFicha100.Enabled = habilitar;
-            picFicha250.Enabled = habilitar;
-            btnLimpiarApuesta.Enabled = habilitar;
-            btnApostar.Enabled = habilitar;
-            btnRetirarse.Enabled = habilitar;
-        }
-
         private void MostrarCartasJugador()
         {
             for (int i = 0; i < 5; i++)
             {
-                cuadrosJugador[i].Top = manoJugador[i].Seleccionada
-                    ? PosicionYJugador - DesplazamientoSeleccion
-                    : PosicionYJugador;
+                cuadrosJugador[i].Top = PosicionCarta(i, manoJugador[i].Seleccionada);
                 etiquetasSeleccion[i].Visible = manoJugador[i].Seleccionada;
                 AsignarImagenPictureBox(cuadrosJugador[i], CargarImagenCarta(manoJugador[i].ObtenerNombreArchivo()));
             }
+        }
+
+        // Se calcula a partir de la etiqueta para respetar el escalado de pantalla de Windows
+        private int PosicionCarta(int indice, bool seleccionada)
+        {
+            int baseY = etiquetasSeleccion[indice].Top - cuadrosJugador[indice].Height - 3;
+            return seleccionada ? baseY - DesplazamientoSeleccion : baseY;
         }
 
         private void MostrarCartasIA(bool bocaAbajo)
@@ -436,20 +522,6 @@ namespace Poker
             if (imagenAnterior != null)
             {
                 imagenAnterior.Dispose();
-            }
-        }
-
-        private void ActualizarTextoApuesta()
-        {
-            if (mesa.PorIgualar > 0)
-            {
-                lblApuestaActual.Text = "Igualar: $" + mesa.PorIgualar + "\r\nSubes: $" + apuestaActual;
-                btnApostar.Text = (apuestaActual == 0) ? "Igualar" : "Subir";
-            }
-            else
-            {
-                lblApuestaActual.Text = "Apuesta:\r\n$" + apuestaActual;
-                btnApostar.Text = (apuestaActual == 0) ? "Pasar" : "Apostar";
             }
         }
 
