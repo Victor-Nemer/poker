@@ -57,6 +57,44 @@ namespace Poker
 
     public static class EvaluadorManos
     {
+        /// <summary>Posiciones de las cartas que forman la jugada, para resaltarlas.</summary>
+        public static List<int> IndicesDeLaJugada(List<Carta> mano)
+        {
+            List<int> indices = new List<int>();
+            ResultadoEvaluacion eval = Evaluar(mano);
+            if (eval == null)
+            {
+                return indices;
+            }
+
+            bool usaLasCinco = eval.Categoria == CategoriaMano.Escalera ||
+                               eval.Categoria == CategoriaMano.Color ||
+                               eval.Categoria == CategoriaMano.FullHouse ||
+                               eval.Categoria == CategoriaMano.EscaleraColor;
+
+            for (int i = 0; i < mano.Count; i++)
+            {
+                int repetidas = 0;
+                for (int j = 0; j < mano.Count; j++)
+                {
+                    if (mano[j].Valor == mano[i].Valor)
+                    {
+                        repetidas++;
+                    }
+                }
+
+                bool esCartaAlta = eval.Categoria == CategoriaMano.CartaAlta &&
+                                   mano[i].Valor == eval.ValoresDesempate[0];
+
+                if (usaLasCinco || repetidas > 1 || esCartaAlta)
+                {
+                    indices.Add(i);
+                }
+            }
+
+            return indices;
+        }
+
         public static ResultadoEvaluacion Evaluar(List<Carta> mano)
         {
             if (mano == null || mano.Count != 5)

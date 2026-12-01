@@ -16,6 +16,9 @@ namespace Poker
         public AccionApuesta Accion { get; set; }
         public int MontoSubida { get; set; }
         public string Explicacion { get; set; }
+
+        /// <summary>Lo que la IA "dice" en la mesa. No revela su mano.</summary>
+        public string Frase { get; set; }
     }
 
     public class DecisionIA
@@ -35,6 +38,26 @@ namespace Poker
     public class MotorIA
     {
         private const double CartasDesconocidas = 47.0;
+        private const int SubidaMinima = 50;
+        private const int PasoSubida = 25;
+
+        private static readonly string[] FrasesSubir = { "Subo ${0}. ¿Te animas?", "Va con ${0} más.", "${0} más. ¿Vas?", "Subo ${0}, a ver qué traes." };
+        private static readonly string[] FrasesIgualar = { "Va, igualo.", "Te la pago.", "Igualo. Veamos." };
+        private static readonly string[] FrasesPasar = { "Paso.", "Yo paso. Veamos." };
+        private static readonly string[] FrasesRetirarse = { "Esta te la dejo.", "Me retiro.", "No, gracias." };
+
+        // Sin generador aleatorio la IA decide siempre igual (pruebas y escenarios de demostracion)
+        private readonly Random azar;
+
+        public MotorIA()
+            : this(null)
+        {
+        }
+
+        public MotorIA(Random azar)
+        {
+            this.azar = azar;
+        }
 
         public DecisionIA DecidirCambios(List<Carta> manoIA)
         {
@@ -218,17 +241,27 @@ namespace Poker
             {
                 decision.Accion = AccionApuesta.PasarIgualar;
                 decision.Explicacion = "IA pasa.";
+                decision.Frase = "Paso.";
                 return decision;
             }
 
             ResultadoEvaluacion eval = EvaluadorManos.Evaluar(manoIA);
-            if (eval == null)
+
+            if (azar == null)
             {
-                decision.Accion = AccionApuesta.PasarIgualar;
-                decision.Explicacion = "IA pasa.";
-                return decision;
+                DecidirSinAzar(decision, eval, apuestaJugador, fichasMaximas);
+            }
+            else
+            {
+                DecidirConAzar(decision, eval, apuestaJugador, fichasMaximas);
             }
 
+            decision.Frase = CrearFrase(decision, apuestaJugador);
+            return decision;
+        }
+
+        private void DecidirSinAzar(DecisionApuestaIA decision, ResultadoEvaluacion eval, int apuestaJugador, int fichasMaximas)
+        {
             if (eval.Categoria == CategoriaMano.CartaAlta)
             {
                 if (apuestaJugador > 100)
@@ -243,14 +276,14 @@ namespace Poker
                         ? "IA tiene Carta Alta y pasa."
                         : "IA tiene Carta Alta e iguala las " + apuestaJugador + " fichas.";
                 }
-                return decision;
+                return;
             }
 
             if (eval.Categoria == CategoriaMano.Par || eval.Categoria == CategoriaMano.DoblePar)
             {
                 decision.Accion = AccionApuesta.PasarIgualar;
                 decision.Explicacion = "IA tiene " + eval.NombreJugada + " e iguala la apuesta.";
-                return decision;
+                return;
             }
 
             if (fichasMaximas >= 50)
@@ -264,8 +297,102 @@ namespace Poker
                 decision.Accion = AccionApuesta.PasarIgualar;
                 decision.Explicacion = "IA tiene " + eval.NombreJugada + " e iguala la apuesta.";
             }
+        }
 
-            return decision;
+        // Cada mano tiene una probabilidad de subir y otra de retirarse; el resto iguala o pasa
+        private void DecidirConAzar(DecisionApuestaIA decision, ResultadoEvaluacion eval, int apuesta, int fichasMaximas)
+        {
+            bool apuestaGrande = apuesta > 100;
+            bool apuestaEnorme = apuesta > 300;
+            double subir;
+            double retirarse;
+
+            switch (eval.Categoria)
+            {
+                case CategoriaMano.CartaAlta:
+                    // Subir sin nada es un farol
+                    subir = apuesta == 0 ? 0.18 : apuestaGrande ? 0.07 : 0.10;
+                    retirarse = apuestaEnorme ? 0.90 : apuestaGrande ? 0.78 : 0.25;
+                    break;
+
+                case CategoriaMano.Par:
+                    bool parAlto = eval.ValoresDesempate[0] >= 11;
+                    if (parAlto)
+                    {
+                        subir = apuesta == 0 ? 0.35 : apuestaGrande ? 0.10 : 0.20;
+                        retirarse = apuestaEnorme ? 0.40 : apuestaGrande ? 0.20 : 0.0;
+                    }
+                    else
+                    {
+                        subir = apuesta == 0 ? 0.12 : 0.04;
+                        retirarse = apuestaEnorme ? 0.85 : apuestaGrande ? 0.65 : 0.10;
+                    }
+                    break;
+
+                case CategoriaMano.DoblePar:
+                    subir = apuesta == 0 ? 0.40 : 0.20;
+                    retirarse = apuestaEnorme ? 0.15 : 0.0;
+                    break;
+
+                default:
+                    // Tercia o mejor: a veces solo iguala para esconder la fuerza
+                    subir = 0.80;
+                    retirarse = 0.0;
+                    break;
+            }
+
+            if (fichasMaximas < SubidaMinima)
+            {
+                subir = 0.0;
+            }
+            if (apuesta == 0)
+            {
+                retirarse = 0.0;
+            }
+
+            double tirada = azar.NextDouble();
+            if (tirada < subir)
+            {
+                // El tamaño no depende de la mano, para que un farol no se note
+                int monto = SubidaMinima + PasoSubida * azar.Next(7);
+                decision.Accion = AccionApuesta.Subir;
+                decision.MontoSubida = Math.Min(monto, fichasMaximas);
+                decision.Explicacion = string.Format("IA tiene {0} y sube +{1}{2}.",
+                    eval.NombreJugada, decision.MontoSubida,
+                    eval.Categoria == CategoriaMano.CartaAlta ? " (farol)" : "");
+            }
+            else if (tirada < subir + retirarse)
+            {
+                decision.Accion = AccionApuesta.Retirarse;
+                decision.Explicacion = string.Format("IA tiene {0} y se retira ante una apuesta de {1}.",
+                    eval.NombreJugada, apuesta);
+            }
+            else
+            {
+                decision.Accion = AccionApuesta.PasarIgualar;
+                decision.Explicacion = string.Format(apuesta == 0 ? "IA tiene {0} y pasa." : "IA tiene {0} e iguala las {1} fichas.",
+                    eval.NombreJugada, apuesta);
+            }
+        }
+
+        private string CrearFrase(DecisionApuestaIA decision, int apuesta)
+        {
+            string[] opciones;
+            switch (decision.Accion)
+            {
+                case AccionApuesta.Subir:
+                    opciones = FrasesSubir;
+                    break;
+                case AccionApuesta.Retirarse:
+                    opciones = FrasesRetirarse;
+                    break;
+                default:
+                    opciones = apuesta == 0 ? FrasesPasar : FrasesIgualar;
+                    break;
+            }
+
+            string frase = opciones[azar == null ? 0 : azar.Next(opciones.Length)];
+            return string.Format(frase, decision.MontoSubida);
         }
 
         private int BuscarIndiceDescarteProyectoColor(List<Carta> mano)

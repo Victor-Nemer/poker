@@ -45,18 +45,12 @@ namespace Poker
             this.picIA4 = new System.Windows.Forms.PictureBox();
             this.lblDecisionIA = new System.Windows.Forms.Label();
             this.lblEstado = new System.Windows.Forms.Label();
-            this.btnRepartir = new System.Windows.Forms.Button();
-            this.btnCambiar = new System.Windows.Forms.Button();
+            this.btnAccion = new System.Windows.Forms.Button();
             this.pnlApuestas = new System.Windows.Forms.Panel();
+            this.trkApuesta = new System.Windows.Forms.TrackBar();
             this.btnRetirarse = new System.Windows.Forms.Button();
-            this.btnApostar = new System.Windows.Forms.Button();
-            this.btnLimpiarApuesta = new System.Windows.Forms.Button();
             this.lblApuestaActual = new System.Windows.Forms.Label();
-            this.picFicha250 = new System.Windows.Forms.PictureBox();
-            this.picFicha100 = new System.Windows.Forms.PictureBox();
-            this.picFicha50 = new System.Windows.Forms.PictureBox();
-            this.picFicha25 = new System.Windows.Forms.PictureBox();
-            this.lblTituloFichas = new System.Windows.Forms.Label();
+            this.lblMaximo = new System.Windows.Forms.Label();
             this.lblTituloJugador = new System.Windows.Forms.Label();
             this.picJugador0 = new System.Windows.Forms.PictureBox();
             this.picJugador1 = new System.Windows.Forms.PictureBox();
@@ -82,10 +76,7 @@ namespace Poker
             ((System.ComponentModel.ISupportInitialize)(this.picIA3)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.picIA4)).BeginInit();
             this.pnlApuestas.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha250)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha100)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha50)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha25)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trkApuesta)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.picJugador0)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.picJugador1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.picJugador2)).BeginInit();
@@ -114,7 +105,7 @@ namespace Poker
             this.pnlMarcador.Controls.Add(this.lblTituloMarcador);
             this.pnlMarcador.Location = new System.Drawing.Point(18, 372);
             this.pnlMarcador.Name = "pnlMarcador";
-            this.pnlMarcador.Size = new System.Drawing.Size(208, 120);
+            this.pnlMarcador.Size = new System.Drawing.Size(208, 164);
             this.pnlMarcador.TabIndex = 4;
             // 
             // lblMarcador
@@ -123,9 +114,9 @@ namespace Poker
             this.lblMarcador.ForeColor = System.Drawing.Color.White;
             this.lblMarcador.Location = new System.Drawing.Point(12, 36);
             this.lblMarcador.Name = "lblMarcador";
-            this.lblMarcador.Size = new System.Drawing.Size(182, 72);
+            this.lblMarcador.Size = new System.Drawing.Size(182, 116);
             this.lblMarcador.TabIndex = 1;
-            this.lblMarcador.Text = "Jugador: 0\r\nComputadora: 0\r\nEmpates: 0";
+            this.lblMarcador.Text = "Jugador: 0\r\nComputadora: 0\r\nEmpates: 0\r\n\r\nRacha: 0\r\nMejor racha: 0";
             // 
             // lblTituloMarcador
             // 
@@ -278,6 +269,7 @@ namespace Poker
             this.lblModoDemo.Size = new System.Drawing.Size(102, 17);
             this.lblModoDemo.TabIndex = 1;
             this.lblModoDemo.Text = "Modo Pruebas:";
+            this.lblModoDemo.Visible = false;
             // 
             // cmbEscenarios
             // 
@@ -288,6 +280,7 @@ namespace Poker
             this.cmbEscenarios.Name = "cmbEscenarios";
             this.cmbEscenarios.Size = new System.Drawing.Size(375, 24);
             this.cmbEscenarios.TabIndex = 2;
+            this.cmbEscenarios.Visible = false;
             // 
             // btnCargarEscenario
             // 
@@ -301,6 +294,7 @@ namespace Poker
             this.btnCargarEscenario.TabIndex = 3;
             this.btnCargarEscenario.Text = "Cargar Escenario";
             this.btnCargarEscenario.UseVisualStyleBackColor = false;
+            this.btnCargarEscenario.Visible = false;
             this.btnCargarEscenario.Click += new System.EventHandler(this.btnCargarEscenario_Click);
             // 
             // btnPruebas
@@ -315,6 +309,7 @@ namespace Poker
             this.btnPruebas.TabIndex = 4;
             this.btnPruebas.Text = "Ejecutar Pruebas (IA)";
             this.btnPruebas.UseVisualStyleBackColor = false;
+            this.btnPruebas.Visible = false;
             this.btnPruebas.Click += new System.EventHandler(this.btnPruebas_Click);
             // 
             // lblTituloIA
@@ -388,7 +383,7 @@ namespace Poker
             this.lblDecisionIA.Name = "lblDecisionIA";
             this.lblDecisionIA.Size = new System.Drawing.Size(715, 26);
             this.lblDecisionIA.TabIndex = 11;
-            this.lblDecisionIA.Text = "Decision IA: Esperando inicio de ronda...";
+            this.lblDecisionIA.Text = "La IA esta lista para jugar.";
             this.lblDecisionIA.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // lblEstado
@@ -401,55 +396,32 @@ namespace Poker
             this.lblEstado.Name = "lblEstado";
             this.lblEstado.Size = new System.Drawing.Size(715, 30);
             this.lblEstado.TabIndex = 12;
-            this.lblEstado.Text = "Presiona 'Repartir Nueva Mano' para comenzar.";
+            this.lblEstado.Text = "Presiona 'Repartir' para comenzar.";
             this.lblEstado.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
-            // btnRepartir
+            // btnAccion
             // 
-            this.btnRepartir.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(178)))), ((int)(((byte)(35)))));
-            this.btnRepartir.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnRepartir.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(120)))), ((int)(((byte)(20)))));
-            this.btnRepartir.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnRepartir.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnRepartir.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(25)))), ((int)(((byte)(25)))), ((int)(((byte)(25)))));
-            this.btnRepartir.Location = new System.Drawing.Point(430, 318);
-            this.btnRepartir.Name = "btnRepartir";
-            this.btnRepartir.Size = new System.Drawing.Size(220, 36);
-            this.btnRepartir.TabIndex = 13;
-            this.btnRepartir.Text = "Repartir Nueva Mano";
-            this.btnRepartir.UseVisualStyleBackColor = false;
-            this.btnRepartir.Click += new System.EventHandler(this.btnRepartir_Click);
-            // 
-            // btnCambiar
-            // 
-            this.btnCambiar.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(235)))), ((int)(((byte)(240)))), ((int)(((byte)(245)))));
-            this.btnCambiar.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnCambiar.Enabled = false;
-            this.btnCambiar.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(140)))), ((int)(((byte)(155)))), ((int)(((byte)(170)))));
-            this.btnCambiar.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnCambiar.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnCambiar.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(25)))), ((int)(((byte)(25)))), ((int)(((byte)(25)))));
-            this.btnCambiar.Location = new System.Drawing.Point(670, 318);
-            this.btnCambiar.Name = "btnCambiar";
-            this.btnCambiar.Size = new System.Drawing.Size(245, 36);
-            this.btnCambiar.TabIndex = 14;
-            this.btnCambiar.Text = "Cambiar Cartas (0)";
-            this.btnCambiar.UseVisualStyleBackColor = false;
-            this.btnCambiar.Click += new System.EventHandler(this.btnCambiar_Click);
+            this.btnAccion.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(178)))), ((int)(((byte)(35)))));
+            this.btnAccion.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnAccion.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(120)))), ((int)(((byte)(20)))));
+            this.btnAccion.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnAccion.Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold);
+            this.btnAccion.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(25)))), ((int)(((byte)(25)))), ((int)(((byte)(25)))));
+            this.btnAccion.Location = new System.Drawing.Point(537, 316);
+            this.btnAccion.Name = "btnAccion";
+            this.btnAccion.Size = new System.Drawing.Size(260, 40);
+            this.btnAccion.TabIndex = 13;
+            this.btnAccion.Text = "Repartir";
+            this.btnAccion.UseVisualStyleBackColor = false;
+            this.btnAccion.Click += new System.EventHandler(this.btnAccion_Click);
             // 
             // pnlApuestas
             // 
             this.pnlApuestas.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(16)))), ((int)(((byte)(64)))), ((int)(((byte)(38)))));
             this.pnlApuestas.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.pnlApuestas.Controls.Add(this.btnRetirarse);
-            this.pnlApuestas.Controls.Add(this.btnApostar);
-            this.pnlApuestas.Controls.Add(this.btnLimpiarApuesta);
             this.pnlApuestas.Controls.Add(this.lblApuestaActual);
-            this.pnlApuestas.Controls.Add(this.picFicha250);
-            this.pnlApuestas.Controls.Add(this.picFicha100);
-            this.pnlApuestas.Controls.Add(this.picFicha50);
-            this.pnlApuestas.Controls.Add(this.picFicha25);
-            this.pnlApuestas.Controls.Add(this.lblTituloFichas);
+            this.pnlApuestas.Controls.Add(this.trkApuesta);
+            this.pnlApuestas.Controls.Add(this.lblMaximo);
             this.pnlApuestas.Location = new System.Drawing.Point(310, 362);
             this.pnlApuestas.Name = "pnlApuestas";
             this.pnlApuestas.Size = new System.Drawing.Size(715, 76);
@@ -459,126 +431,52 @@ namespace Poker
             // 
             this.btnRetirarse.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(190)))), ((int)(((byte)(52)))), ((int)(((byte)(52)))));
             this.btnRetirarse.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnRetirarse.Enabled = false;
             this.btnRetirarse.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(130)))), ((int)(((byte)(30)))), ((int)(((byte)(30)))));
             this.btnRetirarse.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnRetirarse.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
             this.btnRetirarse.ForeColor = System.Drawing.Color.White;
-            this.btnRetirarse.Location = new System.Drawing.Point(626, 21);
+            this.btnRetirarse.Location = new System.Drawing.Point(807, 316);
             this.btnRetirarse.Name = "btnRetirarse";
-            this.btnRetirarse.Size = new System.Drawing.Size(78, 34);
+            this.btnRetirarse.Size = new System.Drawing.Size(130, 40);
             this.btnRetirarse.TabIndex = 8;
             this.btnRetirarse.Text = "Retirarse";
             this.btnRetirarse.UseVisualStyleBackColor = false;
             this.btnRetirarse.Click += new System.EventHandler(this.btnRetirarse_Click);
             // 
-            // btnApostar
-            // 
-            this.btnApostar.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(145)))), ((int)(((byte)(78)))));
-            this.btnApostar.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnApostar.Enabled = false;
-            this.btnApostar.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(24)))), ((int)(((byte)(100)))), ((int)(((byte)(52)))));
-            this.btnApostar.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnApostar.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-            this.btnApostar.ForeColor = System.Drawing.Color.White;
-            this.btnApostar.Location = new System.Drawing.Point(526, 21);
-            this.btnApostar.Name = "btnApostar";
-            this.btnApostar.Size = new System.Drawing.Size(94, 34);
-            this.btnApostar.TabIndex = 7;
-            this.btnApostar.Text = "Apostar";
-            this.btnApostar.UseVisualStyleBackColor = false;
-            this.btnApostar.Click += new System.EventHandler(this.btnApostar_Click);
-            // 
-            // btnLimpiarApuesta
-            // 
-            this.btnLimpiarApuesta.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(84)))), ((int)(((byte)(66)))));
-            this.btnLimpiarApuesta.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnLimpiarApuesta.Enabled = false;
-            this.btnLimpiarApuesta.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(90)))), ((int)(((byte)(130)))), ((int)(((byte)(105)))));
-            this.btnLimpiarApuesta.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnLimpiarApuesta.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-            this.btnLimpiarApuesta.ForeColor = System.Drawing.Color.White;
-            this.btnLimpiarApuesta.Location = new System.Drawing.Point(446, 21);
-            this.btnLimpiarApuesta.Name = "btnLimpiarApuesta";
-            this.btnLimpiarApuesta.Size = new System.Drawing.Size(72, 34);
-            this.btnLimpiarApuesta.TabIndex = 6;
-            this.btnLimpiarApuesta.Text = "$0";
-            this.btnLimpiarApuesta.UseVisualStyleBackColor = false;
-            this.btnLimpiarApuesta.Click += new System.EventHandler(this.btnLimpiarApuesta_Click);
-            // 
             // lblApuestaActual
             // 
             this.lblApuestaActual.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.lblApuestaActual.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(220)))), ((int)(((byte)(90)))));
-            this.lblApuestaActual.Location = new System.Drawing.Point(334, 16);
+            this.lblApuestaActual.Location = new System.Drawing.Point(12, 16);
             this.lblApuestaActual.Name = "lblApuestaActual";
-            this.lblApuestaActual.Size = new System.Drawing.Size(105, 44);
+            this.lblApuestaActual.Size = new System.Drawing.Size(130, 44);
             this.lblApuestaActual.TabIndex = 5;
             this.lblApuestaActual.Text = "Apuesta:\r\n$0";
             this.lblApuestaActual.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
-            // picFicha250
+            // lblMaximo
             // 
-            this.picFicha250.BackColor = System.Drawing.Color.Transparent;
-            this.picFicha250.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.picFicha250.Enabled = false;
-            this.picFicha250.Location = new System.Drawing.Point(266, 10);
-            this.picFicha250.Name = "picFicha250";
-            this.picFicha250.Size = new System.Drawing.Size(56, 56);
-            this.picFicha250.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
-            this.picFicha250.TabIndex = 4;
-            this.picFicha250.TabStop = false;
-            this.picFicha250.Click += new System.EventHandler(this.picFicha250_Click);
+            this.lblMaximo.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.lblMaximo.ForeColor = System.Drawing.Color.White;
+            this.lblMaximo.Location = new System.Drawing.Point(608, 16);
+            this.lblMaximo.Name = "lblMaximo";
+            this.lblMaximo.Size = new System.Drawing.Size(96, 44);
+            this.lblMaximo.TabIndex = 0;
+            this.lblMaximo.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lblMaximo.Text = "Maximo:\r\n$0";
             // 
-            // picFicha100
+            // trkApuesta
             // 
-            this.picFicha100.BackColor = System.Drawing.Color.Transparent;
-            this.picFicha100.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.picFicha100.Enabled = false;
-            this.picFicha100.Location = new System.Drawing.Point(202, 10);
-            this.picFicha100.Name = "picFicha100";
-            this.picFicha100.Size = new System.Drawing.Size(56, 56);
-            this.picFicha100.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
-            this.picFicha100.TabIndex = 3;
-            this.picFicha100.TabStop = false;
-            this.picFicha100.Click += new System.EventHandler(this.picFicha100_Click);
-            // 
-            // picFicha50
-            // 
-            this.picFicha50.BackColor = System.Drawing.Color.Transparent;
-            this.picFicha50.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.picFicha50.Enabled = false;
-            this.picFicha50.Location = new System.Drawing.Point(138, 10);
-            this.picFicha50.Name = "picFicha50";
-            this.picFicha50.Size = new System.Drawing.Size(56, 56);
-            this.picFicha50.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
-            this.picFicha50.TabIndex = 2;
-            this.picFicha50.TabStop = false;
-            this.picFicha50.Click += new System.EventHandler(this.picFicha50_Click);
-            // 
-            // picFicha25
-            // 
-            this.picFicha25.BackColor = System.Drawing.Color.Transparent;
-            this.picFicha25.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.picFicha25.Enabled = false;
-            this.picFicha25.Location = new System.Drawing.Point(74, 10);
-            this.picFicha25.Name = "picFicha25";
-            this.picFicha25.Size = new System.Drawing.Size(56, 56);
-            this.picFicha25.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
-            this.picFicha25.TabIndex = 1;
-            this.picFicha25.TabStop = false;
-            this.picFicha25.Click += new System.EventHandler(this.picFicha25_Click);
-            // 
-            // lblTituloFichas
-            // 
-            this.lblTituloFichas.AutoSize = true;
-            this.lblTituloFichas.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.lblTituloFichas.ForeColor = System.Drawing.Color.White;
-            this.lblTituloFichas.Location = new System.Drawing.Point(12, 28);
-            this.lblTituloFichas.Name = "lblTituloFichas";
-            this.lblTituloFichas.Size = new System.Drawing.Size(53, 19);
-            this.lblTituloFichas.TabIndex = 0;
-            this.lblTituloFichas.Text = "Fichas:";
+            this.trkApuesta.AutoSize = false;
+            this.trkApuesta.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(16)))), ((int)(((byte)(64)))), ((int)(((byte)(38)))));
+            this.trkApuesta.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.trkApuesta.LargeChange = 4;
+            this.trkApuesta.Location = new System.Drawing.Point(150, 18);
+            this.trkApuesta.Name = "trkApuesta";
+            this.trkApuesta.Size = new System.Drawing.Size(450, 40);
+            this.trkApuesta.TabIndex = 1;
+            this.trkApuesta.TickStyle = System.Windows.Forms.TickStyle.None;
+            this.trkApuesta.ValueChanged += new System.EventHandler(this.trkApuesta_ValueChanged);
             // 
             // lblTituloJugador
             // 
@@ -589,7 +487,7 @@ namespace Poker
             this.lblTituloJugador.Name = "lblTituloJugador";
             this.lblTituloJugador.Size = new System.Drawing.Size(377, 20);
             this.lblTituloJugador.TabIndex = 16;
-            this.lblTituloJugador.Text = "Tu Mano (haz clic en las cartas que quieras cambiar):";
+            this.lblTituloJugador.Text = "Tu mano  (1-5: elegir  |  Flechas: apuesta  |  Espacio: continuar  |  Esc: retirarse)";
             // 
             // picJugador0
             // 
@@ -745,8 +643,8 @@ namespace Poker
             this.Controls.Add(this.picJugador0);
             this.Controls.Add(this.lblTituloJugador);
             this.Controls.Add(this.pnlApuestas);
-            this.Controls.Add(this.btnCambiar);
-            this.Controls.Add(this.btnRepartir);
+            this.Controls.Add(this.btnAccion);
+            this.Controls.Add(this.btnRetirarse);
             this.Controls.Add(this.lblEstado);
             this.Controls.Add(this.lblDecisionIA);
             this.Controls.Add(this.picIA4);
@@ -781,12 +679,9 @@ namespace Poker
             ((System.ComponentModel.ISupportInitialize)(this.picIA2)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picIA3)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picIA4)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trkApuesta)).EndInit();
             this.pnlApuestas.ResumeLayout(false);
             this.pnlApuestas.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha250)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha100)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha50)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.picFicha25)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picJugador0)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picJugador1)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.picJugador2)).EndInit();
@@ -827,17 +722,11 @@ namespace Poker
         private System.Windows.Forms.PictureBox picIA4;
         private System.Windows.Forms.Label lblDecisionIA;
         private System.Windows.Forms.Label lblEstado;
-        private System.Windows.Forms.Button btnRepartir;
-        private System.Windows.Forms.Button btnCambiar;
+        private System.Windows.Forms.Button btnAccion;
         private System.Windows.Forms.Panel pnlApuestas;
-        private System.Windows.Forms.Label lblTituloFichas;
-        private System.Windows.Forms.PictureBox picFicha25;
-        private System.Windows.Forms.PictureBox picFicha50;
-        private System.Windows.Forms.PictureBox picFicha100;
-        private System.Windows.Forms.PictureBox picFicha250;
+        private System.Windows.Forms.TrackBar trkApuesta;
+        private System.Windows.Forms.Label lblMaximo;
         private System.Windows.Forms.Label lblApuestaActual;
-        private System.Windows.Forms.Button btnLimpiarApuesta;
-        private System.Windows.Forms.Button btnApostar;
         private System.Windows.Forms.Button btnRetirarse;
         private System.Windows.Forms.Label lblTituloJugador;
         private System.Windows.Forms.PictureBox picJugador0;
